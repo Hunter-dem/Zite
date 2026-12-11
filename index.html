@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;500&family=Oswald:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/css/tokens.css" />
   <link rel="stylesheet" href="./assets/css/lobby.css" />
+  <link rel="stylesheet" href="./assets/css/scene.css" />
 </head>
 <body>
   <div class="scanlines" aria-hidden="true"></div>
@@ -86,26 +87,20 @@
       </aside>
 
       <div class="hero-stage">
-        <div class="stage-frame">
-          <div class="stage-grid" aria-hidden="true"></div>
-          <div class="stage-radar" aria-hidden="true">
-            <div class="radar-sweep"></div>
-            <span class="blip b1"></span>
-            <span class="blip b2"></span>
-            <span class="blip b3"></span>
-            <span class="blip b4"></span>
-            <span class="radar-core"></span>
-          </div>
-          <div class="stage-corners" aria-hidden="true">
-            <i></i><i></i><i></i><i></i>
-          </div>
-          <div class="stage-tag top">sector n-7 <b>hostile</b></div>
-          <div class="stage-tag bottom">link secured</div>
-          <div class="soldier" aria-hidden="true">
-            <div class="soldier-head"></div>
-            <div class="soldier-body"></div>
-            <div class="soldier-holo"></div>
-          </div>
+        <div class="hero-scene">
+          <div class="layer-far"></div>
+          <div class="layer-ridge"></div>
+          <div class="radar"><i></i><i></i></div>
+          <div class="layer-chap"></div>
+          <div class="layer-flash"></div>
+          <div class="layer-fog"></div>
+          <div class="layer-glass"></div>
+          <div class="layer-grain" aria-hidden="true"></div>
+          <div class="scene-frame-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p class="scene-tag tl">sector n-7 <b>hostile</b></p>
+          <p class="scene-tag br">link secured</p>
+          <p class="scene-tag bl">1024 x 768<span>live feed</span></p>
+          <p class="scene-caption">observation post // 04:12</p>
         </div>
 
         <div class="squad-card">

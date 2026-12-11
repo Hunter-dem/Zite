@@ -24,6 +24,32 @@ const revealIo = new IntersectionObserver(
   { threshold: 0.22 }
 );
 
+const statIo = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.querySelectorAll(".stat-bar i").forEach((bar, i) => {
+        setTimeout(() => {
+          bar.style.width = `${bar.dataset.value}%`;
+        }, i * 110);
+      });
+      statIo.unobserve(entry.target);
+    });
+  },
+  { threshold: 0.3 }
+);
+
+const opacityIo = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("is-visible");
+      opacityIo.unobserve(entry.target);
+    });
+  },
+  { threshold: 0.18 }
+);
+
 function renderModes() {
   modeGrid.innerHTML = modes
     .map(
@@ -150,6 +176,9 @@ typeIntel(intel[0]);
 intelNext.addEventListener("click", nextIntel);
 
 opsGrid.querySelectorAll(".op-card").forEach((el) => revealIo.observe(el));
+statIo.observe(document.querySelector(".stats-card"));
+opacityIo.observe(document.querySelector(".intel-card"));
+opacityIo.observe(document.querySelector(".intel-log"));
 
 const pingEl = document.getElementById("ping");
 setInterval(() => {
