@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OPFOR — оперативный штаб</title>
+  <meta name="description" content="тактическая лобби-страница: оперативный штаб отряда, режимы, миссии, подготовка к бою" />
+  <meta name="theme-color" content="#08090a" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090a'/%3E%3Cpath d='M16 3 30 16 16 29 2 16Z' fill='none' stroke='%23d5d9cc' stroke-width='1.4'/%3E%3Cpath d='M16 9 23 16 16 23 9 16Z' fill='%23b8c2a8'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;500&family=Oswald:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/css/tokens.css" />
+  <link rel="stylesheet" href="./assets/css/lobby.css" />
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
+  <canvas id="tactical-bg" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-sigil" aria-hidden="true"></span>
+      <div>
+        <strong>OPFOR</strong>
+        <span class="brand-sub">tactical ops</span>
+      </div>
+    </div>
+
+    <nav class="topnav">
+      <a href="#modes">режимы</a>
+      <a href="#ops">операции</a>
+      <a href="#arsenal">арсенал</a>
+      <a href="#intel">разведка</a>
+    </nav>
+
+    <div class="profile">
+      <div class="profile-rank">
+        <span class="rank-tag">sergeant</span>
+        <span class="rank-progress"><i style="width: 68%"></i></span>
+      </div>
+      <div class="profile-user">
+        <span class="user-name">hunter</span>
+        <span class="user-lvl">lvl 24</span>
+      </div>
+      <span class="avatar" aria-hidden="true"></span>
+    </div>
+
+    <button class="hamburger" id="hamburger" aria-label="меню" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <nav class="mobile-menu" id="mobile-menu">
+    <a href="#modes">режимы</a>
+    <a href="#ops">операции</a>
+    <a href="#arsenal">арсенал</a>
+    <a href="#intel">разведка</a>
+  </nav>
+
+  <main class="lobby">
+    <section class="hero">
+      <aside class="hero-side">
+        <p class="eyebrow">// оперативный штаб</p>
+        <h1 class="hero-title">
+          <span class="line">держать</span>
+          <span class="line accent">позицию</span>
+        </h1>
+        <p class="hero-lede">
+          северный сектор под угрозой прорыва. останься на линии. прикрывай отход.
+          каждый квадрат стоит крови.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="deploy">
+            <span class="btn-label">развернуть отряд</span>
+            <span class="btn-scan" aria-hidden="true"></span>
+          </button>
+          <button class="btn btn-ghost" id="quick-match">быстрый бой</button>
+        </div>
+        <dl class="hero-meta">
+          <div><dt>сервер</dt><dd>eu-north-1</dd></div>
+          <div><dt>пинг</dt><dd id="ping">24 ms</dd></div>
+          <div><dt>отряд</dt><dd>5 / 6</dd></div>
+        </dl>
+      </aside>
+
+      <div class="hero-stage">
+        <div class="stage-frame">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="stage-radar" aria-hidden="true">
+            <div class="radar-sweep"></div>
+            <span class="blip b1"></span>
+            <span class="blip b2"></span>
+            <span class="blip b3"></span>
+            <span class="blip b4"></span>
+            <span class="radar-core"></span>
+          </div>
+          <div class="stage-corners" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="stage-tag top">sector n-7 <b>hostile</b></div>
+          <div class="stage-tag bottom">link secured</div>
+          <div class="soldier" aria-hidden="true">
+            <div class="soldier-head"></div>
+            <div class="soldier-body"></div>
+            <div class="soldier-holo"></div>
+          </div>
+        </div>
+
+        <div class="squad-card">
+          <p class="squad-title">твой отряд</p>
+          <ul class="squad-list" id="squad-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="modes" id="modes">
+      <div class="section-bar">
+        <h2>режимы</h2>
+        <span class="bar-line"></span>
+        <span class="bar-note">04 доступно</span>
+      </div>
+      <div class="mode-grid" id="mode-grid"></div>
+    </section>
+
+    <section class="ops" id="ops">
+      <div class="section-bar">
+        <h2>активные операции</h2>
+        <span class="bar-line"></span>
+        <span class="bar-note">live</span>
+      </div>
+      <div class="ops-grid" id="ops-grid"></div>
+    </section>
+
+    <section class="arsenal" id="arsenal">
+      <div class="section-bar">
+        <h2>арсенал</h2>
+        <span class="bar-line"></span>
+        <span class="bar-note">экипировка</span>
+      </div>
+      <div class="arsenal-board">
+        <div class="loadout" id="loadout"></div>
+        <div class="stats-card">
+          <p class="stats-title">эффективность</p>
+          <div class="stats-rows" id="stats-rows"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="intel" id="intel">
+      <div class="intel-card">
+        <p class="eyebrow">// разведсводка</p>
+        <h2>противник перегруппируется</h2>
+        <p class="intel-text" id="intel-text"></p>
+        <button class="btn btn-ghost" id="intel-next">дальше</button>
+      </div>
+      <div class="intel-log" id="intel-log"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>opfor // tactical ops</span>
+    <span class="footer-dot"></span>
+    <span>build 0.4.7</span>
+    <span class="footer-dot"></span>
+    <span>status: <b id="status-text">online</b></span>
+  </footer>
+
+  <script type="module" src="./assets/js/lobby.js"></script>
+</body>
+</html>
