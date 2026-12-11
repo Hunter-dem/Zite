@@ -105,7 +105,7 @@ function drawMap(data, towns, rivers) {
   });
 
   towns.forEach((town) => {
-    const r = town.size === 3 ? 7 : town.size === 2 ? 5 : 3.4;
+    const r = town.size === 3 ? 4 : town.size === 2 ? 3 : 2;
     ctx.beginPath();
     ctx.arc(town.x, town.y, r + 3, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(8, 10, 10, 0.55)";
@@ -123,16 +123,49 @@ function drawMap(data, towns, rivers) {
 }
 
 const mapWait = document.getElementById("map-wait");
-const img = document.getElementById("terrain-img");
+const imgEl = document.getElementById("terrain-img");
 
-const built = buildMap();
-const painted = drawMap(built.data, built.towns, built.rivers);
-const url = canvasToDataUrl(painted, 0.85);
+function setWaitStep(text) {
+  const node = document.querySelector(".map-wait span");
+  if (node) node.textContent = text;
+}
 
-img.onload = () => {
+function failWait(err) {
+  const box = document.getElementById("map-wait");
+  if (!box) return;
+  box.classList.remove("is-hidden");
+  box.innerHTML = `<p>карта не собралась</p><span style="max-width:420px;text-align:center;line-height:1.6">${String(err).slice(0, 220)}</span>`;
+}
+
+window.addEventListener("error", (e) => {
+  console.error("map error", e.message);
+});
+
+const perfStart = performance.now();
+
+const built = (() => {
+  try {
+    if (typeof L === "undefined") throw new Error("библиотека карты не загрузилась, обнови страницу");
+    const map = buildMap();
+    setWaitStep("поле высот готово · рисую карту");
+    const painted = drawMap(map.data, map.towns, map.rivers);
+    const url = canvasToDataUrl(painted, 0.85);
+    setWaitStep(`карта нарисована за ${Math.round(performance.now() - perfStart)} мс · собираю слои`);
+    return { ...map, url };
+  } catch (err) {
+    failWait(err);
+    throw err;
+  }
+})();
+
+const { url } = built;
+
+imgEl.onload = () => {
   mapWait?.classList.add("is-hidden");
+  document.getElementById("map")?.classList.add("is-ready");
 };
-img.src = url;
+imgEl.onerror = () => failWait("не удалось прочитать готовую карту");
+imgEl.src = url;
 
 const bounds = [[0, 0], [H, W]];
 
@@ -151,12 +184,12 @@ const map = L.map("map", {
 });
 
 map.setView([H / 2, W / 2], -1);
+window.setTimeout(() => map.invalidateSize(), 60);
 L.imageOverlay(url, bounds, { interactive: false, opacity: 1, className: "terrain-overlay" }).addTo(map);
 
 L.control.zoom({ position: "bottomright", zoomInTitle: "приблизить", zoomOutTitle: "отдалить" }).addTo(map);
 L.control.scale({ position: "bottomleft", imperial: false, maxWidth: 140 }).addTo(map);
 
-const labels = L.layerGroup();
 
 function labelClass(size) {
   return size === 3 ? "town-label is-city" : size === 2 ? "town-label is-town" : "town-label";
