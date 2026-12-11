@@ -1,7 +1,6 @@
-import { levels, area, world, towns } from "./map-tiles.js";
+import { levels, area, background, towns } from "./map-tiles.js";
 
 const mapWait = document.getElementById("map-wait");
-const TOTAL = levels.length;
 
 function failWait(err) {
   const box = document.getElementById("map-wait");
@@ -18,10 +17,6 @@ if (typeof L === "undefined") {
 const note = document.getElementById("wait-note");
 if (note) note.textContent = "связи · реки · города";
 
-// ---------------------------------------------------------------------------
-// сеть дорог: каждый город связан с ближайшими соседями кривыми
-// ---------------------------------------------------------------------------
-
 function mulberry32(a) {
   a >>>= 0;
   return () => {
@@ -34,6 +29,10 @@ function mulberry32(a) {
 }
 const rnd = mulberry32(4242);
 
+// ---------------------------------------------------------------------------
+// сеть дорог: каждый город связан с ближайшими соседями изогнутыми трассами
+// ---------------------------------------------------------------------------
+
 const NEAR = towns.map((t, i) => {
   const list = [];
   for (let j = 0; j < towns.length; j++) {
@@ -41,8 +40,7 @@ const NEAR = towns.map((t, i) => {
     list.push([Math.hypot(towns[j][1] - t[1], towns[j][2] - t[2]), j]);
   }
   list.sort((a, b) => a[0] - b[0]);
-  const want = t[3] >= 2 ? 4 : 3;
-  return list.slice(0, want).map(([, j]) => j);
+  return list.slice(0, t[3] >= 2 ? 4 : 3).map(([, j]) => j);
 });
 
 const ROADS = [];
@@ -56,22 +54,19 @@ towns.forEach((t, i) => {
     const dx = other[1] - t[1];
     const dy = other[2] - t[2];
     const len = Math.hypot(dx, dy);
-    const nx = -dy / len;
-    const ny = dx / len;
-    const bend = (rnd() - 0.5) * len * 0.28;
-    const mid = [(t[1] + other[1]) / 2 + nx * bend, (t[2] + other[2]) / 2 + ny * bend];
-    ROADS.push({ a: [t[1], t[2]], c: mid, b: [other[1], other[2]], big: t[3] >= 2 || other[3] >= 2 });
+    const bend = (rnd() - 0.5) * len * 0.26;
+    ROADS.push({
+      a: [t[1], t[2]],
+      c: [(t[1] + other[1]) / 2 + (-dy / len) * bend, (t[2] + other[2]) / 2 + (dx / len) * bend],
+      b: [other[1], other[2]],
+      big: t[3] >= 2 || other[3] >= 2
+    });
   }
 });
 
 // ---------------------------------------------------------------------------
-// две реки: плавные кривые, созданные из контрольных точек
+// две реки: извилистые линии через весь регион
 // ---------------------------------------------------------------------------
-
-const RIVER_DEFS = [
-  { width: 900, seed: 11 },
-  { width: 760, seed: 29 }
-];
 
 function noise1(seed) {
   const r = mulberry32(seed);
@@ -86,31 +81,41 @@ function noise1(seed) {
   };
 }
 
-const RIVERS = RIVER_DEFS.map((def) => {
+const cx = (area.left + area.right) / 2;
+const cy = (area.bottom + area.top) / 2;
+const halfW = area.width * 0.56;
+const halfH = area.height * 0.56;
+
+const RIVERS = [
+  { seed: 11, horiz: false, o: -0.18 },
+  { seed: 29, horiz: false, o: 0.22 }
+].map((def) => {
   const n = noise1(def.seed);
   const pts = [];
-  const cx = (area.left + area.right) / 2;
-  const cy = (area.bottom + area.top) / 2;
-  const angle = def.seed === 11 ? 0.55 : -0.35;
-  const ca = Math.cos(angle);
-  const sa = Math.sin(angle);
-  const half = def.width;
-  const steps = 64;
+  const steps = 80;
   for (let i = 0; i <= steps; i++) {
     const t = -1 + (2 * i) / steps;
-    const wobble = (n(t * 2.4 + 10) - 0.5) * 320 + (n(t * 6.1 + 40) - 0.5) * 110;
-    const along = t * half;
-    const x = cx + along * ca - wobble * sa;
-    const y = cy + along * sa + wobble * ca;
-    pts.push([x, y]);
+    const a = n(t * 2.1 + 10) - 0.5;
+    const b = n(t * 5.4 + 40) - 0.5;
+    const off = a * 0.8 + b * 0.2;
+    pts.push([cx + def.o * area.width + off * area.width * 0.18, cy + t * halfH]);
   }
   return pts;
 });
 
+// ---------------------------------------------------------------------------
+// карта
+// ---------------------------------------------------------------------------
+
+const areaBounds = [
+  [area.bottom, area.left],
+  [area.top, area.right]
+];
+
 const map = L.map("map", {
   crs: L.CRS.Simple,
-  minZoom: -3,
-  maxZoom: TOTAL - 1,
+  minZoom: -1,
+  maxZoom: 3,
   zoomSnap: 0.25,
   zoomDelta: 0.5,
   zoomAnimation: false,
@@ -121,29 +126,42 @@ const map = L.map("map", {
   doubleClickZoom: true,
   preferCanvas: true,
   inertia: true,
-  wheelPxPerZoomLevel: 110
+  wheelPxPerZoomLevel: 120
 });
 
-map.fitBounds([
-  [area.bottom, area.left],
-  [area.top, area.right]
-]);
-window.setTimeout(() => map.invalidateSize(), 40);
+map.setView([(area.bottom + area.top) / 2, (area.left + area.right) / 2], -1);
+window.setTimeout(() => {
+  map.invalidateSize();
+  fitAll();
+}, 60);
 
-const layers = levels.map((level) => {
-  const group = L.layerGroup();
-  const n = level.tiles.length;
-  for (let ty = 0; ty < n; ty++) {
-    for (let tx = 0; tx < n; tx++) {
-      const bounds = [
-        [area.bottom + ty * level.size, area.left + tx * level.size],
-        [area.bottom + (ty + 1) * level.size, area.left + (tx + 1) * level.size]
-      ];
-      group.addLayer(L.imageOverlay(level.tiles[ty][tx], bounds, { interactive: false, keepBuffer: 1 }));
-    }
-  }
-  return group;
+const tileLayer = L.imageOverlay(levels[0].tiles[0][0], areaBounds, {
+  interactive: false,
+  className: "ground",
+  opacity: 1
 });
+tileLayer.addTo(map);
+
+L.rectangle(areaBounds, {
+  stroke: true,
+  color: "rgba(126, 206, 214, 0.28)",
+  weight: 1,
+  fill: false,
+  interactive: false
+}).addTo(map);
+
+map.setMaxBounds(L.latLngBounds(areaBounds).pad(0.25));
+
+function fitAll() {
+  const size = map.getSize();
+  if (size.x < 200 || size.y < 200) { map.setView([(area.bottom + area.top) / 2, (area.left + area.right) / 2], -1, { animate: false }); redraw(); return; }
+  const pad = 28;
+  const zx = Math.log2((size.x - pad * 2) / area.width);
+  const zy = Math.log2((size.y - pad * 2) / area.height);
+  const z = Math.min(zx, zy);
+  map.setView([(area.bottom + area.top) / 2, (area.left + area.right) / 2], z, { animate: false });
+  redraw();
+}
 
 let readyShown = false;
 function markReady() {
@@ -153,20 +171,8 @@ function markReady() {
   document.getElementById("map")?.classList.add("is-ready");
 }
 
-let zoomLevel = -1;
-function syncLevel() {
-  const want = Math.max(0, Math.min(TOTAL - 1, Math.round(map.getZoom())));
-  if (want === zoomLevel && map.hasLayer(layers[zoomLevel])) return;
-  zoomLevel = want;
-  layers.forEach((g, i) => {
-    const vis = i === want;
-    if (vis && !map.hasLayer(g)) map.addLayer(g);
-    if (!vis && map.hasLayer(g)) map.removeLayer(g);
-  });
-}
-
 // ---------------------------------------------------------------------------
-// векторный слой: реки, дороги, города, сетка и подписи координат
+// векторный слой: реки, дороги, города, сетка и координаты
 // ---------------------------------------------------------------------------
 
 const symCanvas = L.DomUtil.create("canvas", "town-layer");
@@ -204,15 +210,7 @@ async function loadSym(kind) {
   return cv;
 }
 
-const LABEL = { 3: { min: -99 }, 2: { min: -0.6 }, 1: { min: 0.6 } };
-
-function toScreen(lat, lng, view, off) {
-  const center = map.getCenter();
-  return {
-    x: lng - center.lng + view.x / 2 - off.x,
-    y: lat - center.lat + view.y / 2 - off.y
-  };
-}
+const LABEL = { 3: 0, 2: 0, 1: 0.4 };
 
 function drawScene() {
   const view = map.getSize();
@@ -235,54 +233,46 @@ function drawScene() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, view.x, view.y);
 
+  const c = map.getCenter();
+  const toScreen = (x, y) => ({ x: x - c.lng + view.x / 2 - off.x, y: y - c.lat + view.y / 2 - off.y });
   const z = map.getZoom();
-  const zoomK = Math.min(4, Math.max(0.7, 2 ** (z - 0.2)));
+  const zoomK = Math.min(4, Math.max(0.8, 2 ** z));
 
-  // реки
   for (const pts of RIVERS) {
-    const path = [];
-    for (const [x, y] of pts) {
-      const p = toScreen(y, x, view, off);
-      path.push(p);
-    }
     ctx.beginPath();
-    ctx.moveTo(path[0].x, path[0].y);
-    for (let i = 1; i < path.length - 1; i++) {
-      const mx = (path[i].x + path[i + 1].x) / 2;
-      const my = (path[i].y + path[i + 1].y) / 2;
-      ctx.quadraticCurveTo(path[i].x, path[i].y, mx, my);
-    }
-    const last = path[path.length - 1];
-    ctx.lineTo(last.x, last.y);
+    pts.forEach(([x, y], i) => {
+      const p = toScreen(x, y);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(21, 53, 102, 0.85)";
-    ctx.lineWidth = 2.6 * zoomK;
+    ctx.strokeStyle = "rgba(21, 53, 102, 0.8)";
+    ctx.lineWidth = 2.4 * zoomK;
     ctx.stroke();
-    ctx.strokeStyle = "rgba(46, 96, 168, 0.35)";
-    ctx.lineWidth = 0.9 * zoomK;
+    ctx.strokeStyle = "rgba(52, 104, 176, 0.3)";
+    ctx.lineWidth = 0.8 * zoomK;
     ctx.stroke();
   }
 
-  // дороги
   for (const road of ROADS) {
-    const a = toScreen(road.a[1], road.a[0], view, off);
-    const c = toScreen(road.c[1], road.c[0], view, off);
-    const b = toScreen(road.b[1], road.b[0], view, off);
-    if (Math.max(a.x, c.x, b.x) < -60 || Math.min(a.x, c.x, b.x) > view.x + 60) continue;
-    if (Math.max(a.y, c.y, b.y) < -60 || Math.min(a.y, c.y, b.y) > view.y + 60) continue;
+    const a = toScreen(road.a[0], road.a[1]);
+    const ctrl = toScreen(road.c[0], road.c[1]);
+    const b = toScreen(road.b[0], road.b[1]);
+    if (Math.max(a.x, ctrl.x, b.x) < -40 || Math.min(a.x, ctrl.x, b.x) > view.x + 40) continue;
+    if (Math.max(a.y, ctrl.y, b.y) < -40 || Math.min(a.y, ctrl.y, b.y) > view.y + 40) continue;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
+    ctx.quadraticCurveTo(ctrl.x, ctrl.y, b.x, b.y);
     ctx.lineCap = "round";
-    ctx.strokeStyle = road.big ? "rgba(255, 170, 51, 0.34)" : "rgba(255, 170, 51, 0.2)";
+    ctx.strokeStyle = road.big ? "rgba(255, 170, 51, 0.36)" : "rgba(255, 170, 51, 0.2)";
     ctx.lineWidth = (road.big ? 1.5 : 1) * zoomK;
     ctx.stroke();
   }
 
-  // города
   for (const [name, x, y, kind] of towns) {
-    const p = toScreen(y, x, view, off);
+    const p = toScreen(x, y);
+    if (p.x < -80 || p.y < -80 || p.x > view.x + 80 || p.y > view.y + 80) continue;
     const d = Math.max(SYMS[kind].w, SYMS[kind].size * SYMS[kind].core * zoomK * 2);
     const g = glowImg[kind];
     if (g && g.complete) {
@@ -300,10 +290,10 @@ function drawScene() {
     if (kind === 1) {
       ctx.fillStyle = "#ffe9bd";
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (z < LABEL[kind].min) continue;
+    if (z < LABEL[kind]) continue;
     const city = kind === 3;
     ctx.font = city ? "600 15px Oswald, sans-serif" : kind === 2 ? "500 12px Oswald, sans-serif" : "400 10px Oswald, sans-serif";
     ctx.letterSpacing = city ? "2px" : "0.6px";
@@ -322,10 +312,10 @@ function drawScene() {
 function drawHud(view, dpr) {
   const cell = 128;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.strokeStyle = "rgba(126, 206, 214, 0.1)";
+  ctx.strokeStyle = "rgba(126, 206, 214, 0.09)";
   ctx.lineWidth = 1;
-  const startX = ((view.x / 2) % cell) | 0;
-  const startY = ((view.y / 2) % cell) | 0;
+  const startX = Math.round(view.x / 2) % cell;
+  const startY = Math.round(view.y / 2) % cell;
   ctx.beginPath();
   for (let x = startX; x < view.x; x += cell) {
     ctx.moveTo(x + 0.5, 0);
@@ -337,15 +327,13 @@ function drawHud(view, dpr) {
   }
   ctx.stroke();
   ctx.font = "400 10px 'IBM Plex Mono', monospace";
-  ctx.fillStyle = "rgba(126, 206, 214, 0.42)";
-  const c = map.getCenter();
+  ctx.fillStyle = "rgba(126, 206, 214, 0.4)";
+  const cc = map.getCenter();
   for (let x = startX; x < view.x - 30; x += cell) {
-    const wx = Math.round((c.lng + x - view.x / 2) / 2);
-    ctx.fillText(String(wx).padStart(4, "0"), x + 4, view.y - 10);
+    ctx.fillText(String(Math.round(cc.lng + x - view.x / 2)).padStart(4, "0"), x + 4, view.y - 10);
   }
   for (let y = startY; y < view.y - 20; y += cell) {
-    const wy = Math.round((c.lat + y - view.y / 2) / 2);
-    ctx.fillText(String(wy).padStart(4, "0"), 6, y + 14);
+    ctx.fillText(String(Math.round(cc.lat + y - view.y / 2)).padStart(4, "0"), 6, y + 14);
   }
 }
 
@@ -363,20 +351,22 @@ async function boot() {
     glowImg[k] = new Image();
     glowImg[k].src = `./assets/map/glow-${k === 3 ? "city" : k === 2 ? "town" : "village"}.png`;
   }
-  redraw();
+  fitAll();
   markReady();
 }
 
-syncLevel();
 map.on("move zoom resize", redraw);
-map.on("zoomend", syncLevel);
 map.on("moveend", redraw);
-map.on("resize", () => map.invalidateSize());
+map.on("zoomend", redraw);
+map.on("resize", () => {
+  map.invalidateSize();
+  redraw();
+});
 
 const coord = document.querySelector(".map-coord-live");
 map.on("mousemove", (e) => {
   if (!coord) return;
-  coord.textContent = `x ${Math.round(e.latlng.lng / 2)} / y ${Math.round(e.latlng.lat / 2)}`;
+  coord.textContent = `x ${Math.round(e.latlng.lng)} / y ${Math.round(e.latlng.lat)}`;
 });
 
 const zoomValue = document.querySelector(".zoom-value");
@@ -388,10 +378,7 @@ map.on("zoomend", syncZoomLabel);
 
 document.querySelector(".zoom-in")?.addEventListener("click", () => map.zoomIn(0.5));
 document.querySelector(".zoom-out")?.addEventListener("click", () => map.zoomOut(0.5));
-document.querySelector(".zoom-reset")?.addEventListener("click", () => map.fitBounds([
-  [area.bottom, area.left],
-  [area.top, area.right]
-]));
+document.querySelector(".zoom-reset")?.addEventListener("click", fitAll);
 
 const search = document.querySelector(".map-search input");
 search?.addEventListener("keydown", (e) => {
@@ -399,10 +386,10 @@ search?.addEventListener("keydown", (e) => {
   const q = search.value.trim().toLowerCase();
   if (!q) return;
   const town = towns.find((t) => t[0].startsWith(q));
-  if (town) map.setView([town[2], town[1]], Math.min(TOTAL - 1, 1));
+  if (town) map.setView([town[2], town[1]], 1);
 });
 
-void world;
-window.__theater = { map, towns, layers, roads: ROADS, rivers: RIVERS };
+void background;
+window.__theater = { map, towns, roads: ROADS, rivers: RIVERS, area };
 
 boot().catch((err) => failWait(err.message || err));

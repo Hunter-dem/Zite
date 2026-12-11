@@ -1,4 +1,4 @@
-.theater-page {
+﻿.theater-page {
   height: 100vh;
   overflow: hidden;
   background: #070808;
@@ -124,7 +124,7 @@
 .map-view {
   position: absolute;
   inset: 0;
-  background: #0a0c0b;
+  background: #06080c;
   cursor: grab;
 }
 
@@ -133,12 +133,16 @@
 }
 
 .map-view .leaflet-container {
-  background: #0a0c0b;
+  background: #06080c;
   font-family: var(--font-ui);
 }
 
 .leaflet-image-layer {
   image-rendering: auto;
+}
+
+.ground {
+  filter: none;
 }
 
 .map-view::after {
@@ -147,7 +151,7 @@
   inset: 0;
   z-index: 450;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(0, 0, 0, 0.28) 100%);
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.2) 100%);
 }
 
 .terrain-overlay {
@@ -448,10 +452,6 @@
 }
 
 
-.map-view .leaflet-image-layer {
-  image-rendering: -webkit-optimize-contrast;
-  will-change: transform;
-}
 
 .map-view.leaflet-touch,
 .leaflet-container {
@@ -459,14 +459,3 @@
 }
 
 
-.map-view::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 450;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px);
-  mix-blend-mode: overlay;
-}
