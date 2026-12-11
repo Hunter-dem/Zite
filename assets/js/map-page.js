@@ -1,10 +1,7 @@
-import { towns as bakedTowns } from "./map-assets.js";
-
-const W = 2400;
-const H = 1600;
+import { towns as bakedTowns, width as W, height as H } from "./map-assets.js";
 
 const mapWait = document.getElementById("map-wait");
-const MAP_IMG = "./assets/map/terrain.jpg";
+const MAP_IMG = "./assets/map/terrain-hq.jpg";
 
 function waitNote(text) {
   const node = document.getElementById("wait-note");
@@ -25,12 +22,10 @@ if (typeof L === "undefined") {
   throw new Error("leaflet missing");
 }
 
-waitNote("библиотека загрузилась · ставлю карту");
-
 const map = L.map("map", {
   crs: L.CRS.Simple,
   minZoom: -3,
-  maxZoom: 4,
+  maxZoom: 5,
   zoomSnap: 0.25,
   zoomDelta: 0.5,
   wheelPxPerZoomLevel: 90,
@@ -38,7 +33,9 @@ const map = L.map("map", {
   zoomControl: false,
   preferCanvas: true,
   inertia: true,
-  doubleClickZoom: true
+  doubleClickZoom: true,
+  zoomAnimation: true,
+  fadeAnimation: true
 });
 
 map.setView([H / 2, W / 2], -1);
@@ -52,8 +49,8 @@ function ready() {
   document.getElementById("map")?.classList.add("is-ready");
 }
 
-if (overlay.getElement()) {
-  const el = overlay.getElement();
+const el = overlay.getElement();
+if (el) {
   if (el.complete) ready();
   else {
     el.addEventListener("load", ready, { once: true });
@@ -70,30 +67,53 @@ const cityLayer = L.layerGroup();
 const townLayer = L.layerGroup();
 const villageLayer = L.layerGroup();
 
-function labelClass(size) {
-  return size === 3 ? "town-label is-city" : size === 2 ? "town-label is-town" : "town-label";
-}
-
-function labelOffset(size) {
-  return size === 3 ? 11 : size === 2 ? 9 : 7.5;
-}
+const sizes = {
+  3: { r: 5.6, glow: 13, ring: true, cls: "is-city", pad: 15, w: 1.8 },
+  2: { r: 4.2, glow: 9, ring: false, cls: "is-town", pad: 11, w: 1.5 },
+  1: { r: 2.8, glow: 6, ring: false, cls: "is-village", pad: 8, w: 1.2 }
+};
 
 towns.forEach((town) => {
+  const spec = sizes[town.size];
   const target = town.size === 3 ? cityLayer : town.size === 2 ? townLayer : villageLayer;
+
   target.addLayer(
     L.circleMarker([town.y, town.x], {
-      radius: town.size === 3 ? 4.2 : town.size === 2 ? 3.2 : 2.4,
-      color: town.size === 3 ? "#f2e9cf" : town.size === 2 ? "#d7dbc8" : "#b3b8a8",
-      weight: 1.2,
-      fillColor: "#0a0c0b",
-      fillOpacity: 0.9,
+      radius: spec.glow,
+      stroke: false,
+      fillColor: town.size === 3 ? "#e8ddc0" : town.size === 2 ? "#c9cdb9" : "#9aa08f",
+      fillOpacity: town.size === 3 ? 0.14 : 0.09,
       interactive: false
     })
   );
 
+  target.addLayer(
+    L.circleMarker([town.y, town.x], {
+      radius: spec.r,
+      color: town.size === 3 ? "#fff6dd" : town.size === 2 ? "#e4e8d6" : "#b9bfae",
+      weight: spec.w,
+      fillColor: "#07090a",
+      fillOpacity: 1,
+      interactive: false
+    })
+  );
+
+  if (spec.ring) {
+    target.addLayer(
+      L.circleMarker([town.y, town.x], {
+        radius: spec.r + 5,
+        color: "#f6ecd0",
+        weight: 0.9,
+        opacity: 0.45,
+        fill: false,
+        interactive: false
+      })
+    );
+  }
+
   const icon = L.divIcon({
     className: "town-label-wrap",
-    html: `<span class="${labelClass(town.size)}" style="padding-left:${labelOffset(town.size)}px">${town.name}</span>`,
+    html: `<span class="town-label ${spec.cls}" style="padding-left:${spec.pad}px">${town.name}</span>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0]
   });
@@ -102,15 +122,20 @@ towns.forEach((town) => {
 
 function syncVisibility() {
   const z = map.getZoom();
-  const wantCity = true;
-  const wantTown = z >= -1;
-  const wantVillage = z >= 0.5;
+  const wantTown = z >= -1.25;
+  const wantVillage = z >= 0.25;
 
-  if (wantCity && !map.hasLayer(cityLayer)) map.addLayer(cityLayer);
+  if (!map.hasLayer(cityLayer)) map.addLayer(cityLayer);
   if (wantTown && !map.hasLayer(townLayer)) map.addLayer(townLayer);
   if (!wantTown && map.hasLayer(townLayer)) map.removeLayer(townLayer);
   if (wantVillage && !map.hasLayer(villageLayer)) map.addLayer(villageLayer);
   if (!wantVillage && map.hasLayer(villageLayer)) map.removeLayer(villageLayer);
+
+  const mapEl = document.getElementById("map");
+  if (mapEl) {
+    mapEl.classList.toggle("z-far", z < -1.25);
+    mapEl.classList.toggle("z-mid", z >= -1.25 && z < 0.25);
+  }
 }
 
 syncVisibility();
@@ -139,7 +164,7 @@ search?.addEventListener("keydown", (e) => {
   const q = search.value.trim().toLowerCase();
   if (!q) return;
   const town = towns.find((t) => t.name.startsWith(q));
-  if (town) map.setView([town.y, town.x], 1.5, { animate: true });
+  if (town) map.setView([town.y, town.x], 2, { animate: true });
 });
 
 window.__theater = { map, towns };
