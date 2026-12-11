@@ -1,4 +1,4 @@
-﻿.theater-page {
+.theater-page {
   height: 100vh;
   overflow: hidden;
   background: #070808;
@@ -152,62 +152,20 @@
 
 .terrain-overlay {
   image-rendering: auto;
-  filter: brightness(1.02) contrast(1.02) saturate(0.85);
+  filter: brightness(0.82);
 }
 
 .map-view.is-ready .leaflet-image-layer {
-  transition: filter 0.5s var(--ease);
+  transition: filter 0.35s var(--ease);
 }
 
-
-
-.town-label-wrap {
-  background: none;
-  border: 0;
+.town-layer {
+  pointer-events: none;
 }
 
-.town-label {
-  display: inline-block;
-  white-space: nowrap;
-  font-family: var(--font-ui);
-  font-weight: 400;
-  font-size: 13px;
-  letter-spacing: 0.05em;
-  color: rgba(226, 231, 214, 0.82);
-  transform: translateY(-50%);
-  paint-order: stroke fill;
-  -webkit-text-stroke: 2.4px rgba(6, 8, 8, 0.92);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-}
-
-.town-label.is-village {
-  font-size: 12px;
-  color: rgba(196, 202, 184, 0.72);
-}
-
-.town-label.is-town {
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: rgba(240, 243, 230, 0.92);
-}
-
-.town-label.is-city {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: #fff6dd;
-  -webkit-text-stroke: 3px rgba(4, 6, 6, 0.95);
-  text-shadow: 0 0 14px rgba(255, 242, 208, 0.22);
-}
-
-.map-view.z-far .town-label.is-city {
-  font-size: 15px;
-}
-
-.map-view.z-mid .town-label.is-village {
-  opacity: 0.75;
+.map-view.is-zooming .leaflet-image-layer {
+  filter: brightness(0.45) saturate(0.5);
+  transition: none;
 }
 
 .map-wait {

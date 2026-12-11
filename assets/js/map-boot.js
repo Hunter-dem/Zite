@@ -1,1 +1,1 @@
-import "./map-page.js?v=6";
+import "./map-page.js?v=7";
