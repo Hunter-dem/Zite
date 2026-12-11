@@ -21,7 +21,11 @@ function failWait(err) {
 
 const towns = bakedTowns.map(([name, x, y, size]) => ({ name, x, y, size }));
 
-if (typeof L === "undefined") failWait("библиотека карты не загрузилась, обнови страницу");
+const bootEl = document.getElementById("map-wait");
+if (typeof L === "undefined") {
+  failWait("библиотека карты не загрузилась, обнови страницу");
+  throw new Error("leaflet missing");
+}
 
 const map = L.map("map", {
   crs: L.CRS.Simple,

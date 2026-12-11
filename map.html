@@ -78,27 +78,28 @@
   </footer>
 
   <script src="./assets/vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="./assets/js/map-page.js"></script>
   <script>
     (function () {
       const wait = document.getElementById("map-wait");
-      const start = performance.now();
-      const tick = () => {
-        if (!wait || wait.classList.contains("is-hidden")) return;
+      const boot = performance.now();
+      window.__bootStart = boot;
+      const warn = () => {
+        if (!wait || wait.classList.contains("is-hidden") || wait.dataset.failed) return;
+        wait.dataset.failed = "1";
         const s = document.querySelector(".map-wait span");
-        const t = ((performance.now() - start) / 1000).toFixed(1);
-        if (s) s.textContent = t < 4 ? "поле высот · русла рек · населённые пункты" : "регион собирается дольше обычного · " + t + " с";
-        requestAnimationFrame(tick);
+        const sec = Math.round((performance.now() - boot) / 1000);
+        if (s) s.textContent = `не открылось за ${sec} с · скрипт карты не запустился, проверь консоль (f12)`;
       };
-      requestAnimationFrame(tick);
-      setTimeout(() => {
-        if (wait && !wait.classList.contains("is-hidden")) {
-          const s = document.querySelector(".map-wait span");
-          if (s) s.textContent = "если экран так и висит, обнови страницу · " + Math.round((performance.now() - start) / 1000) + " с";
-        }
-      }, 9000);
+      setTimeout(warn, 9000);
+      window.addEventListener("error", (e) => {
+        if (!wait || wait.classList.contains("is-hidden")) return;
+        wait.dataset.failed = "1";
+        const s = document.querySelector(".map-wait span");
+        if (s) s.textContent = `ошибка: ${String(e.message).slice(0, 120)}`;
+      });
     })();
   </script>
+  <script type="module" src="./assets/js/map-page.js"></script>
 
 </body>
 </html>
