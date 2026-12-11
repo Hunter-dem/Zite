@@ -4,11 +4,10 @@ const W = 2400;
 const H = 1600;
 
 const mapWait = document.getElementById("map-wait");
-const imgEl = document.getElementById("terrain-img");
 const MAP_IMG = "./assets/map/terrain.jpg";
 
-function setWaitStep(text) {
-  const node = document.querySelector(".map-wait span");
+function waitNote(text) {
+  const node = document.getElementById("wait-note");
   if (node) node.textContent = text;
 }
 
@@ -21,11 +20,12 @@ function failWait(err) {
 
 const towns = bakedTowns.map(([name, x, y, size]) => ({ name, x, y, size }));
 
-const bootEl = document.getElementById("map-wait");
 if (typeof L === "undefined") {
   failWait("библиотека карты не загрузилась, обнови страницу");
   throw new Error("leaflet missing");
 }
+
+waitNote("библиотека загрузилась · ставлю карту");
 
 const map = L.map("map", {
   crs: L.CRS.Simple,

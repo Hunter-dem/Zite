@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;500&family=Oswald:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="./assets/css/tokens.css" />
-  <link rel="stylesheet" href="./assets/css/theater.css" />
+  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css?v=6" />
+  <link rel="stylesheet" href="./assets/css/tokens.css?v=6" />
+  <link rel="stylesheet" href="./assets/css/theater.css?v=6" />
 </head>
 <body class="theater-page">
   <div class="scanlines" aria-hidden="true"></div>
@@ -43,12 +43,11 @@
 
   <main class="theater-main">
     <div id="map" class="map-view"></div>
-    <img id="terrain-img" alt="" hidden />
 
     <div class="map-wait" id="map-wait">
       <div class="wait-scan"></div>
-      <p>генерация рельефа</p>
-      <span>поле высот · русла рек · населённые пункты</span>
+      <p>загрузка карты</p>
+      <span id="wait-note">рельеф · реки · населённые пункты</span>
     </div>
 
     <aside class="map-legend">
@@ -77,29 +76,26 @@
     <span>вымышленный сеттинг</span>
   </footer>
 
-  <script src="./assets/vendor/leaflet/leaflet.js"></script>
+  <script src="./assets/vendor/leaflet/leaflet.js?v=6"></script>
   <script>
     (function () {
-      const wait = document.getElementById("map-wait");
-      const boot = performance.now();
-      window.__bootStart = boot;
-      const warn = () => {
-        if (!wait || wait.classList.contains("is-hidden") || wait.dataset.failed) return;
-        wait.dataset.failed = "1";
-        const s = document.querySelector(".map-wait span");
-        const sec = Math.round((performance.now() - boot) / 1000);
-        if (s) s.textContent = `не открылось за ${sec} с · скрипт карты не запустился, проверь консоль (f12)`;
-      };
-      setTimeout(warn, 9000);
-      window.addEventListener("error", (e) => {
-        if (!wait || wait.classList.contains("is-hidden")) return;
-        wait.dataset.failed = "1";
-        const s = document.querySelector(".map-wait span");
-        if (s) s.textContent = `ошибка: ${String(e.message).slice(0, 120)}`;
+      window.__bootStart = Date.now();
+      setTimeout(function () {
+        var box = document.getElementById("map-wait");
+        if (!box || box.className.indexOf("is-hidden") >= 0) return;
+        var note = document.getElementById("wait-note");
+        var sec = Math.round((Date.now() - window.__bootStart) / 1000);
+        if (note) note.textContent = "не открылось за " + sec + " с · открой консоль f12 и пришли красную строку";
+      }, 9000);
+      window.addEventListener("error", function (e) {
+        var box = document.getElementById("map-wait");
+        if (!box || box.className.indexOf("is-hidden") >= 0) return;
+        var note = document.getElementById("wait-note");
+        if (note) note.textContent = "ошибка: " + String(e.message).slice(0, 140);
       });
     })();
   </script>
-  <script type="module" src="./assets/js/map-page.js"></script>
+  <script type="module" src="./assets/js/map-boot.js?v=6"></script>
 
 </body>
 </html>
