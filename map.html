@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OPFOR — карта фронта</title>
-  <meta name="description" content="тактическая карта региона: две стороны, населённые пункты, линия соприкосновения" />
+  <title>OPFOR — оперативная карта</title>
+  <meta name="description" content="интерактивная карта вымышленного региона: рельеф, реки, населённые пункты, масштабирование" />
   <meta name="theme-color" content="#08090a" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090a'/%3E%3Cpath d='M16 3 30 16 16 29 2 16Z' fill='none' stroke='%23d5d9cc' stroke-width='1.4'/%3E%3Cpath d='M16 9 23 16 16 23 9 16Z' fill='%23b8c2a8'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;500&family=Oswald:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="./assets/css/tokens.css" />
-  <link rel="stylesheet" href="./assets/css/map-page.css" />
+  <link rel="stylesheet" href="./assets/css/theater.css" />
 </head>
-<body class="map-page">
+<body class="theater-page">
   <div class="scanlines" aria-hidden="true"></div>
   <div class="noise" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
 
-  <header class="topbar">
+  <header class="theater-bar">
     <a class="brand" href="./index.html">
       <span class="brand-sigil" aria-hidden="true"></span>
       <div>
@@ -26,142 +26,58 @@
         <span class="brand-sub">tactical ops</span>
       </div>
     </a>
-    <nav class="topnav">
-      <a href="./index.html">лобби</a>
-      <a href="./map.html" class="is-current">карта</a>
-      <a href="#sides">стороны</a>
-    </nav>
-    <a class="nav-return" href="./index.html">← назад в штаб</a>
+    <div class="bar-tools">
+      <label class="map-search">
+        <span>найти город</span>
+        <input type="search" placeholder="название" autocomplete="off" />
+      </label>
+      <div class="zoom-readout">
+        <button class="zoom-btn zoom-out" type="button" aria-label="отдалить">−</button>
+        <span class="zoom-value">0.00×</span>
+        <button class="zoom-btn zoom-in" type="button" aria-label="приблизить">+</button>
+        <button class="zoom-btn zoom-reset" type="button" aria-label="сброс">сброс</button>
+      </div>
+    </div>
+    <a class="bar-back" href="./index.html">← штаб</a>
   </header>
 
-  <main class="theater">
-    <section class="map-head">
-      <p class="eyebrow">// оперативная карта</p>
-      <div class="map-title-row">
-        <h1>регион <span>дореан</span></h1>
-        <p class="map-desc">вымышленный театр боевых действий. линия фронта проходит через степи и речные долины, подкрепления идут с севера и юга.</p>
-      </div>
-      <dl class="map-stats" id="map-stats"></dl>
-    </section>
+  <main class="theater-main">
+    <div id="map" class="map-view"></div>
+    <img id="terrain-img" alt="" hidden />
 
-    <section class="map-board">
-      <div class="map-toolbar">
-        <div class="legend">
-          <span class="legend-item"><i class="lg north"></i>северный союз</span>
-          <span class="legend-item"><i class="lg south"></i>южный фронт</span>
-          <span class="legend-item"><i class="lg front"></i>линия фронта</span>
-          <span class="legend-item"><i class="lg town"></i>населённые пункты</span>
-        </div>
-        <div class="map-controls">
-          <button class="map-btn" type="button" data-layer="terrain">рельеф</button>
-          <button class="map-btn" type="button" data-layer="towns">города</button>
-          <button class="map-btn" type="button" data-layer="units">бригады</button>
-          <button class="map-btn" type="button" data-layer="grid">сетка</button>
-        </div>
-      </div>
+    <div class="map-wait" id="map-wait">
+      <div class="wait-scan"></div>
+      <p>генерация рельефа</p>
+      <span>поле высот · русла рек · населённые пункты</span>
+    </div>
 
-      <div class="map-canvas" id="map-canvas">
-        <svg id="theater-svg" viewBox="0 0 900 680" preserveAspectRatio="xMidYMid meet">
-          <defs>
-            <pattern id="hexgrid" width="36" height="31.18" patternUnits="userSpaceOnUse">
-              <path d="M 9 0 L 27 0 L 36 15.59 L 27 31.18 L 9 31.18 L 0 15.59 Z" fill="none" stroke="rgba(214,219,205,0.06)" stroke-width="0.8" />
-            </pattern>
-            <radialGradient id="glowNorth">
-              <stop offset="0%" stop-color="#c9b37a" stop-opacity="0.32" />
-              <stop offset="100%" stop-color="#c9b37a" stop-opacity="0" />
-            </radialGradient>
-            <radialGradient id="glowSouth">
-              <stop offset="0%" stop-color="#c0573a" stop-opacity="0.32" />
-              <stop offset="100%" stop-color="#c0573a" stop-opacity="0" />
-            </radialGradient>
-            <mask id="terrainMask">
-              <path id="terrain-shape" d="" fill="#fff" />
-            </mask>
-            <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="9" />
-            </filter>
-            <filter id="mapGrain">
-              <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" result="n" />
-              <feColorMatrix type="saturate" values="0" />
-            </filter>
-          </defs>
+    <aside class="map-legend">
+      <p class="legend-title">легенда</p>
+      <ul>
+        <li><i class="dot city"></i>крупный город</li>
+        <li><i class="dot town"></i>город</li>
+        <li><i class="dot village"></i>посёлок</li>
+        <li><i class="line river"></i>река</li>
+        <li><i class="swatch low"></i>низина</li>
+        <li><i class="swatch high"></i>высота</li>
+      </ul>
+      <p class="legend-note">регион вымышленный, карта сгенерирована процедурно</p>
+    </aside>
 
-          <g id="layer-grid"><rect width="900" height="680" fill="url(#hexgrid)" /></g>
-
-          <g id="layer-terrain">
-            <path id="terrain-glow" fill="none" stroke="rgba(214,219,205,0.12)" stroke-width="2" />
-            <path id="terrain-body" fill="#0d1011" stroke="rgba(214,219,205,0.35)" stroke-width="1.4" />
-            <g mask="url(#terrainMask)">
-              <ellipse cx="420" cy="220" rx="260" ry="140" fill="#141a18" opacity="0.7" />
-              <ellipse cx="520" cy="470" rx="240" ry="130" fill="#12140f" opacity="0.65" />
-              <path d="M 60 96 L 150 58 L 258 44 L 372 52 L 470 40 L 578 56 L 668 50 L 748 74 L 806 122 L 838 196 L 826 282 L 848 362 L 830 446 L 792 512 L 742 566 L 660 604 L 566 622 L 470 614 L 380 640 L 292 624 L 210 596 L 146 552 L 108 492 L 84 420 L 106 348 L 74 282 L 52 210 L 58 150 Z" fill="url(#glowNorth)" opacity="0.25" transform="translate(0 -160)" />
-              <path d="M 60 96 L 150 58 L 258 44 L 372 52 L 470 40 L 578 56 L 668 50 L 748 74 L 806 122 L 838 196 L 826 282 L 848 362 L 830 446 L 792 512 L 742 566 L 660 604 L 566 622 L 470 614 L 380 640 L 292 624 L 210 596 L 146 552 L 108 492 L 84 420 L 106 348 L 74 282 L 52 210 L 58 150 Z" fill="url(#glowSouth)" opacity="0.25" transform="translate(0 420)" />
-            </g>
-            <g id="terrain-rivers" mask="url(#terrainMask)"></g>
-            <g id="terrain-hills" mask="url(#terrainMask)"></g>
-            <path id="terrain-ridge" fill="none" stroke="rgba(214,219,205,0.16)" stroke-width="1" />
-          </g>
-
-          <g id="layer-front">
-            <path id="front-glow" fill="none" stroke="rgba(216,87,58,0.35)" stroke-width="7" filter="url(#softBlur)" />
-            <path id="front-line" fill="none" stroke="#e0c9a0" stroke-width="1.6" stroke-dasharray="2 4" />
-          </g>
-
-          <g id="layer-towns"></g>
-          <g id="layer-units"></g>
-
-          <g id="map-corners" class="map-corners">
-            <path d="M 10 24 L 10 10 L 24 10" />
-            <path d="M 876 10 L 890 10 L 890 24" />
-            <path d="M 890 656 L 890 670 L 876 670" />
-            <path d="M 24 670 L 10 670 L 10 656" />
-          </g>
-          <text class="map-coord" x="18" y="22">N 48°12′</text>
-          <text class="map-coord" x="882" y="22" text-anchor="end">E 39°44′</text>
-          <text class="map-coord" x="882" y="664" text-anchor="end">scale 1:250 000</text>
-        </svg>
-
-        <div class="map-hud">
-          <p class="hud-line"><span>сектор</span><b>n-7</b></p>
-          <p class="hud-line"><span>статус</span><b class="alert">контакт</b></p>
-          <p class="hud-line"><span>часы</span><b id="hud-clock">04:12:00</b></p>
-        </div>
-        <div class="map-tip" id="map-tip"></div>
-      </div>
-    </section>
-
-    <section class="sides" id="sides">
-      <div class="side-card north">
-        <p class="eyebrow">// сторона а</p>
-        <h2>северный союз</h2>
-        <p>крупные населённые пункты и речные переправы под контролем. держит высоты и склады вдоль восточного коридора.</p>
-        <ul>
-          <li><span>бригады</span><b>3</b></li>
-          <li><span>опорные города</span><b>9</b></li>
-          <li><span>господствующие высоты</span><b>2</b></li>
-        </ul>
-      </div>
-      <div class="side-card south">
-        <p class="eyebrow">// сторона б</p>
-        <h2>южный фронт</h2>
-        <p>опирается на степь и южные узлы. каждая километровая полоса держится отдельно, за счёт глубины обороны.</p>
-        <ul>
-          <li><span>бригады</span><b>3</b></li>
-          <li><span>опорные города</span><b>11</b></li>
-          <li><span>господствующие высоты</span><b>3</b></li>
-        </ul>
-      </div>
-    </section>
+    <div class="map-status">
+      <p><span>сетка</span><b>hex 10 км</b></p>
+      <p><span>курсор</span><b class="map-coord-live">x — / y —</b></p>
+      <p><span>местность</span><b>степь и лесостепь</b></p>
+    </div>
   </main>
 
-  <footer class="footer">
-    <span>opfor // карта дореана</span>
+  <footer class="theater-footer">
+    <span>opfor // оперативная карта</span>
     <span class="footer-dot"></span>
     <span>вымышленный сеттинг</span>
-    <span class="footer-dot"></span>
-    <span>status: <b>online</b></span>
   </footer>
 
+  <script src="./assets/vendor/leaflet/leaflet.js"></script>
   <script type="module" src="./assets/js/map-page.js"></script>
 </body>
 </html>
